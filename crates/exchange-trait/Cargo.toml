@@ -1,0 +1,15 @@
+[package]
+name = "exchange-trait"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Exchange abstraction protocol — trait definitions for order management, price feeds, and position tracking"
+
+[dependencies]
+async-trait = "0.1"
+rust_decimal = "1"
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tokio = { workspace = true }
+futures-core = "0.3"

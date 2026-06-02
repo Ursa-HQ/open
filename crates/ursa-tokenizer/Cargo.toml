@@ -1,0 +1,19 @@
+[package]
+name = "ursa-tokenizer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "BPE tokenizer with 58 language-specific special tokens for source code"
+
+[dependencies]
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokenizers = "0.22"
+walkdir = "2"
+rand = "0.9"
+tempfile = "3"
+
+[[bin]]
+name = "ursa-tokenizer-train-bpe"
+path = "src/bin/train-bpe.rs"

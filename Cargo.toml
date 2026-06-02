@@ -1,0 +1,13 @@
+[workspace]
+members = ["crates/ursa-tokenizer", "crates/dioxus-components", "crates/exchange-trait"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
