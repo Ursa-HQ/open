@@ -14,7 +14,7 @@ dependencies:
     git:
       url: https://github.com/Ursa-HQ/ui.git
       path: packages/ursahq_design_system
-      ref: main
+      ref: master
 
   http: ^1.2.0
   flutter_markdown: ^0.7.6
