@@ -14,16 +14,29 @@ import 'widgets/wiki_shell.dart';
 final _router = GoRouter(
   initialLocation: '/',
   routes: [
+    // Root — no page selected, show shell empty state
     GoRoute(
       path: '/',
       builder: (context, state) => const WikiShell(),
     ),
+    // Single segment — /inbox, /home, etc.
     GoRoute(
-      path: '/:slug+',
+      path: '/:slug',
       builder: (context, state) {
         final slug = state.pathParameters['slug'] ?? '';
         return WikiShell(initialSlug: slug);
       },
+      // Multi-segment — /wiki/concepts/hermes-infra
+      routes: [
+        GoRoute(
+          path: ':rest*',
+          builder: (context, state) {
+            final slug = state.pathParameters['slug'] ?? '';
+            final rest = state.pathParameters['rest'] ?? '';
+            return WikiShell(initialSlug: '$slug/$rest');
+          },
+        ),
+      ],
     ),
   ],
 );
