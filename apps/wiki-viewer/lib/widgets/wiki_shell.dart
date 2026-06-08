@@ -1,6 +1,10 @@
-/// Main wiki shell — sidebar tree on the left, content pane on the right.
+/// Main wiki shell — collapsible sidebar on the left, content pane on the right.
+/// Uses go_router for URL-based deep linking.
+
+import 'dart:html' show window;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:ursahq_design_system/ursahq_design_system.dart';
 
 import '../models/wiki_models.dart';
@@ -13,9 +17,19 @@ import 'wiki_graph_view.dart';
 /// Navigation mode for the content area.
 enum WikiView { page, graph }
 
-/// The main shell — sidebar + content area.
+/// Width constants matching the design system sidebar conventions.
+abstract final class SidebarWidth {
+  SidebarWidth._();
+  static const double expanded = 240;
+  static const double collapsed = 56;
+}
+
+/// The main shell — collapsible sidebar + content area.
 class WikiShell extends StatefulWidget {
-  const WikiShell({super.key});
+  /// When provided from go_router, loads this page on init.
+  final String? initialSlug;
+
+  const WikiShell({super.key, this.initialSlug});
 
   @override
   State<WikiShell> createState() => _WikiShellState();
@@ -36,24 +50,49 @@ class _WikiShellState extends State<WikiShell> {
   bool _loading = true;
   String? _error;
 
+  /// Whether the sidebar is collapsed (icon-only mode).
+  bool _isSidebarCollapsed = false;
+
   @override
   void initState() {
     super.initState();
+    // Restore sidebar state from localStorage
+    _isSidebarCollapsed =
+        window.localStorage['wiki_sidebar_collapsed'] == 'true';
     _loadIndex();
   }
 
+  double get _sidebarWidth =>
+      _isSidebarCollapsed ? SidebarWidth.collapsed : SidebarWidth.expanded;
+
+  /// Load the index (tree + graph), then optionally the initial page.
   Future<void> _loadIndex() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final tree = await _api.getIndex();
-      final graph = await _api.getGraph();
+      // Load tree and graph in parallel
+      final results = await Future.wait([
+        _api.getIndex(),
+        _api.getGraph(),
+        // If we have an initial slug, load that page too
+        if (widget.initialSlug != null && widget.initialSlug!.isNotEmpty)
+          _api.getPage(widget.initialSlug!),
+      ]);
+
+      final tree = results[0] as PageTree;
+      final graph = results[1] as WikiGraph;
+      WikiPage? initialPage;
+      if (results.length > 2) {
+        initialPage = results[2] as WikiPage;
+      }
+
       if (!mounted) return;
       setState(() {
         _tree = tree;
         _graph = graph;
+        _currentPage = initialPage;
         _loading = false;
       });
     } catch (e) {
@@ -65,7 +104,11 @@ class _WikiShellState extends State<WikiShell> {
     }
   }
 
+  /// Navigate to a page by slug — updates URL and loads content.
   Future<void> _navigateToPage(String slug) async {
+    // Update browser URL via go_router
+    context.go('/$slug');
+
     setState(() => _loading = true);
     try {
       final page = await _api.getPage(slug);
@@ -84,6 +127,16 @@ class _WikiShellState extends State<WikiShell> {
     }
   }
 
+  /// Toggle sidebar between expanded and collapsed.
+  void _toggleSidebar() {
+    setState(() {
+      _isSidebarCollapsed = !_isSidebarCollapsed;
+    });
+    window.localStorage['wiki_sidebar_collapsed'] =
+        _isSidebarCollapsed.toString();
+  }
+
+  /// Show the search delegate.
   void _showSearch() {
     showSearch(
       context: context,
@@ -99,6 +152,7 @@ class _WikiShellState extends State<WikiShell> {
   Widget build(BuildContext context) {
     final c = Theme.of(context).extension<UrsaColors>()!;
 
+    // Full-screen loading state (first load only)
     if (_loading && _tree == null) {
       return Scaffold(
         backgroundColor: c.backgroundCanvas,
@@ -125,6 +179,7 @@ class _WikiShellState extends State<WikiShell> {
       );
     }
 
+    // Error state (no tree loaded)
     if (_error != null && _tree == null) {
       return Scaffold(
         backgroundColor: c.backgroundCanvas,
@@ -163,20 +218,27 @@ class _WikiShellState extends State<WikiShell> {
       backgroundColor: c.backgroundCanvas,
       body: Row(
         children: [
-          // ── Sidebar ──
-          WikiSidebar(
-            tree: _tree,
-            currentSlug: _currentPage?.slug,
-            onNavigate: _navigateToPage,
-            onSearch: _showSearch,
-            onToggleGraph: () {
-              setState(() {
-                _currentView = _currentView == WikiView.graph
-                    ? WikiView.page
-                    : WikiView.graph;
-              });
-            },
-            showingGraph: _currentView == WikiView.graph,
+          // ── Sidebar (animated width) ──
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeInOut,
+            width: _sidebarWidth,
+            child: WikiSidebar(
+              tree: _tree,
+              currentSlug: _currentPage?.slug,
+              onNavigate: _navigateToPage,
+              onSearch: _showSearch,
+              onToggleGraph: () {
+                setState(() {
+                  _currentView = _currentView == WikiView.graph
+                      ? WikiView.page
+                      : WikiView.graph;
+                });
+              },
+              showingGraph: _currentView == WikiView.graph,
+              isCollapsed: _isSidebarCollapsed,
+              onToggleSidebar: _toggleSidebar,
+            ),
           ),
 
           // ── Content Area ──
@@ -189,6 +251,7 @@ class _WikiShellState extends State<WikiShell> {
   }
 
   Widget _buildContent(UrsaColors c) {
+    // Secondary loading state (page navigation within loaded wiki)
     if (_loading) {
       return Center(
         child: SizedBox(
@@ -202,7 +265,7 @@ class _WikiShellState extends State<WikiShell> {
       );
     }
 
-    // If no page selected and in graph view, show graph
+    // Graph view
     if (_currentView == WikiView.graph && _graph != null) {
       return WikiGraphView(
         graph: _graph!,
@@ -212,6 +275,7 @@ class _WikiShellState extends State<WikiShell> {
       );
     }
 
+    // No page selected yet
     if (_currentPage == null) {
       return Center(
         child: Column(
@@ -237,6 +301,7 @@ class _WikiShellState extends State<WikiShell> {
       );
     }
 
+    // Render the page
     return WikiPageViewer(
       page: _currentPage!,
       onNavigate: _navigateToPage,

@@ -1,4 +1,4 @@
-/// Sidebar — hierarchical tree view with search button and graph toggle.
+/// Sidebar — collapsible hierarchical tree view with search and graph toggle.
 
 import 'package:flutter/material.dart';
 import 'package:ursahq_design_system/ursahq_design_system.dart';
@@ -13,6 +13,12 @@ class WikiSidebar extends StatefulWidget {
   final VoidCallback onToggleGraph;
   final bool showingGraph;
 
+  /// Whether the sidebar is collapsed to icon-only width.
+  final bool isCollapsed;
+
+  /// Callback to toggle collapse state.
+  final VoidCallback onToggleSidebar;
+
   const WikiSidebar({
     super.key,
     required this.tree,
@@ -21,6 +27,8 @@ class WikiSidebar extends StatefulWidget {
     required this.onSearch,
     required this.onToggleGraph,
     required this.showingGraph,
+    required this.isCollapsed,
+    required this.onToggleSidebar,
   });
 
   @override
@@ -47,7 +55,6 @@ class _WikiSidebarState extends State<WikiSidebar> {
     final c = Theme.of(context).extension<UrsaColors>()!;
 
     return Container(
-      width: 240,
       decoration: BoxDecoration(
         color: c.backgroundSubtle,
         border: Border(
@@ -56,91 +63,35 @@ class _WikiSidebarState extends State<WikiSidebar> {
       ),
       child: Column(
         children: [
-          // ── Header ──
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 16, 10, 12),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: c.borderSubtle, width: 1),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: c.accent9,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.menu_book_rounded,
-                      size: 16, color: Colors.white),
+          // ── Header (adapts to collapsed/expanded) ──
+          widget.isCollapsed
+              ? _CollapsedHeader(
+                  c: c,
+                  showingGraph: widget.showingGraph,
+                  onToggleGraph: widget.onToggleGraph,
+                  onSearch: widget.onSearch,
+                  onToggleSidebar: widget.onToggleSidebar,
+                )
+              : _ExpandedHeader(
+                  c: c,
+                  showingGraph: widget.showingGraph,
+                  onToggleGraph: widget.onToggleGraph,
+                  onSearch: widget.onSearch,
+                  onToggleSidebar: widget.onToggleSidebar,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Wiki',
-                    style: UrsaTypography.titleSmall?.copyWith(
-                      color: c.textHighContrast,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                // Graph toggle
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: widget.onToggleGraph,
-                    hoverColor: c.solidDefault.withValues(alpha: 0.3),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        widget.showingGraph
-                            ? Icons.account_tree_rounded
-                            : Icons.share_rounded,
-                        size: 18,
-                        color: widget.showingGraph
-                            ? c.accent9
-                            : c.textLowContrast,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                // Search button
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: widget.onSearch,
-                    hoverColor: c.solidDefault.withValues(alpha: 0.3),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.search,
-                        size: 18,
-                        color: c.textLowContrast,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
 
-          // ── Tree ──
-          Expanded(
-            child: widget.tree == null
-                ? const SizedBox()
-                : ListView(
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 8, horizontal: 6),
-                    children: _buildTreeNodes(
-                        context, widget.tree!.children, '', c),
-                  ),
-          ),
+          // ── Tree (hidden when collapsed) ──
+          if (!widget.isCollapsed)
+            Expanded(
+              child: widget.tree == null
+                  ? const SizedBox()
+                  : ListView(
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 8, horizontal: 6),
+                      children: _buildTreeNodes(
+                          context, widget.tree!.children, '', c),
+                    ),
+            ),
         ],
       ),
     );
@@ -156,7 +107,8 @@ class _WikiSidebarState extends State<WikiSidebar> {
     for (final node in nodes) {
       if (node.children.isNotEmpty) {
         // Directory node — expandable
-        final isExpanded = _expandedNodes.contains('$parentKey/${node.name}');
+        final isExpanded =
+            _expandedNodes.contains('$parentKey/${node.name}');
         items.add(
           _DirectoryNode(
             name: node.name,
@@ -197,6 +149,212 @@ class _WikiSidebarState extends State<WikiSidebar> {
       }
     }
     return items;
+  }
+}
+
+/// Header shown when sidebar is expanded.
+class _ExpandedHeader extends StatelessWidget {
+  final UrsaColors c;
+  final bool showingGraph;
+  final VoidCallback onToggleGraph;
+  final VoidCallback onSearch;
+  final VoidCallback onToggleSidebar;
+
+  const _ExpandedHeader({
+    required this.c,
+    required this.showingGraph,
+    required this.onToggleGraph,
+    required this.onSearch,
+    required this.onToggleSidebar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 16, 10, 12),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: c.borderSubtle, width: 1),
+        ),
+      ),
+      child: Row(
+        children: [
+          // Logo
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: c.accent9,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            alignment: Alignment.center,
+            child:
+                const Icon(Icons.menu_book_rounded, size: 16, color: Colors.white),
+          ),
+          const SizedBox(width: 10),
+          // Title
+          Expanded(
+            child: Text(
+              'Wiki',
+              style: UrsaTypography.titleSmall?.copyWith(
+                color: c.textHighContrast,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          // Graph toggle
+          _IconButton(
+            icon: showingGraph
+                ? Icons.account_tree_rounded
+                : Icons.share_rounded,
+            isActive: showingGraph,
+            activeColor: c.accent9,
+            defaultColor: c.textLowContrast,
+            onTap: onToggleGraph,
+            c: c,
+          ),
+          const SizedBox(width: 4),
+          // Search button
+          _IconButton(
+            icon: Icons.search,
+            isActive: false,
+            activeColor: c.accent9,
+            defaultColor: c.textLowContrast,
+            onTap: onSearch,
+            c: c,
+          ),
+          const SizedBox(width: 4),
+          // Collapse toggle
+          _IconButton(
+            icon: Icons.chevron_left,
+            isActive: false,
+            activeColor: c.accent9,
+            defaultColor: c.textLowContrast,
+            onTap: onToggleSidebar,
+            c: c,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Header shown when sidebar is collapsed — minimal icon-only layout.
+class _CollapsedHeader extends StatelessWidget {
+  final UrsaColors c;
+  final bool showingGraph;
+  final VoidCallback onToggleGraph;
+  final VoidCallback onSearch;
+  final VoidCallback onToggleSidebar;
+
+  const _CollapsedHeader({
+    required this.c,
+    required this.showingGraph,
+    required this.onToggleGraph,
+    required this.onSearch,
+    required this.onToggleSidebar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: c.borderSubtle, width: 1),
+        ),
+      ),
+      child: Column(
+        children: [
+          // Logo
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: c.accent9,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            alignment: Alignment.center,
+            child:
+                const Icon(Icons.menu_book_rounded, size: 16, color: Colors.white),
+          ),
+          const SizedBox(height: 10),
+          // Graph toggle
+          _IconButton(
+            icon: Icons.account_tree_rounded,
+            isActive: showingGraph,
+            activeColor: c.accent9,
+            defaultColor: c.textLowContrast,
+            onTap: onToggleGraph,
+            c: c,
+            compact: true,
+          ),
+          const SizedBox(height: 2),
+          // Search button
+          _IconButton(
+            icon: Icons.search,
+            isActive: false,
+            activeColor: c.accent9,
+            defaultColor: c.textLowContrast,
+            onTap: onSearch,
+            c: c,
+            compact: true,
+          ),
+          const SizedBox(height: 2),
+          // Expand toggle
+          _IconButton(
+            icon: Icons.chevron_right,
+            isActive: false,
+            activeColor: c.accent9,
+            defaultColor: c.textLowContrast,
+            onTap: onToggleSidebar,
+            c: c,
+            compact: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reusable icon button for sidebar actions.
+class _IconButton extends StatelessWidget {
+  final IconData icon;
+  final bool isActive;
+  final Color activeColor;
+  final Color defaultColor;
+  final VoidCallback onTap;
+  final UrsaColors c;
+  final bool compact;
+
+  const _IconButton({
+    required this.icon,
+    required this.isActive,
+    required this.activeColor,
+    required this.defaultColor,
+    required this.onTap,
+    required this.c,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        hoverColor: c.solidDefault.withValues(alpha: 0.3),
+        child: Padding(
+          padding: EdgeInsets.all(compact ? 6 : 4),
+          child: Icon(
+            icon,
+            size: compact ? 18 : 18,
+            color: isActive ? activeColor : defaultColor,
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -296,7 +454,8 @@ class _PageNode extends StatelessWidget {
           onTap: onTap,
           hoverColor: c.solidDefault.withValues(alpha: 0.2),
           child: Padding(
-            padding: const EdgeInsets.only(left: 32, right: 8, top: 5, bottom: 5),
+            padding:
+                const EdgeInsets.only(left: 32, right: 8, top: 5, bottom: 5),
             child: Row(
               children: [
                 Icon(
