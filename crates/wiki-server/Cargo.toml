@@ -1,0 +1,27 @@
+[package]
+name = "wiki-server"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Generic markdown wiki engine — directory scanner, frontmatter parser, wikilink graph, search, and optional Axum router"
+
+[features]
+default = ["axum"]
+axum = ["dep:axum", "dep:tower-http", "dep:tower"]
+
+[dependencies]
+comrak = "0.29"
+walkdir = "2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = "0.9"
+regex = "1"
+fuzzy-matcher = "0.3"
+anyhow = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+chrono = { version = "0.4", features = ["serde"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+axum = { version = "0.8", optional = true, features = ["macros"] }
+tower-http = { version = "0.6", optional = true, features = ["cors", "fs"] }
+tower = { version = "0.5", optional = true }

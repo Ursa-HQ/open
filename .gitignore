@@ -1,5 +1,28 @@
-# ursahq-open .gitignore
+# ── Rust ──────────────────────────────────────────────
 target/
-.env
-*.log
+Cargo.lock
+.cargo/
+
+# ── Dart / Flutter ────────────────────────────────────
+.dart_tool/
+.packages
+.pub/
+build/
+*.pub-cache*
+.pub-cache*
+
+# ── IDE / Editor ───────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
 .DS_Store
+
+# ── Environment ────────────────────────────────────────
+.env
+*.env.local
+
+# ── OS ─────────────────────────────────────────────────
+Thumbs.db
+Desktop.ini

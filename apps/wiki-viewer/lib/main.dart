@@ -1,63 +1,17 @@
-/// UrsaHQ Wiki Viewer — Main Entry Point
+/// Wiki Viewer — standalone Flutter web SPA for browsing the internal wiki.
 ///
-/// Standalone Flutter web SPA for browsing the internal wiki.
-/// Uses go_router for URL-based deep linking so paths like
-/// /wiki/concepts/hermes-infra load the page directly.
+/// Uses [SeasonAwareApp] for seasonal dark theme, cross-frame season sync
+/// (when loaded in the launcher iframe), path URL strategy, and error boundary.
+/// Reads the URL path on load for deep-link support.
+
 library;
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:ursahq_design_system/ursahq_design_system.dart';
+import 'package:ursahq_app_base/ursahq_app_base.dart';
 
 import 'widgets/wiki_shell.dart';
 
-final _router = GoRouter(
-  initialLocation: '/',
-  routes: [
-    // Root — no page selected, show shell empty state
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const WikiShell(),
-    ),
-    // Single segment — /inbox, /home, etc.
-    GoRoute(
-      path: '/:slug',
-      builder: (context, state) {
-        final slug = state.pathParameters['slug'] ?? '';
-        return WikiShell(initialSlug: slug);
-      },
-      // Multi-segment — /wiki/concepts/hermes-infra
-      routes: [
-        GoRoute(
-          path: ':rest*',
-          builder: (context, state) {
-            final slug = state.pathParameters['slug'] ?? '';
-            final rest = state.pathParameters['rest'] ?? '';
-            return WikiShell(initialSlug: '$slug/$rest');
-          },
-        ),
-      ],
-    ),
-  ],
-);
-
-void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const WikiViewerApp());
-}
-
-class WikiViewerApp extends StatelessWidget {
-  const WikiViewerApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'Wiki',
-      debugShowCheckedModeBanner: false,
-      theme: UrsaTheme.dark(),
-      darkTheme: UrsaTheme.dark(),
-      themeMode: ThemeMode.dark,
-      routerConfig: _router,
-    );
-  }
-}
+void main() => runApp(const SeasonAwareApp(
+  title: 'Wiki',
+  home: WikiShell(),
+));

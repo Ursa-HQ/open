@@ -1,10 +1,9 @@
 /// Main wiki shell — collapsible sidebar on the left, content pane on the right.
-/// Uses go_router for URL-based deep linking.
+/// Reads the URL path on load for deep-link support.
 
 import 'dart:html' show window;
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:ursahq_design_system/ursahq_design_system.dart';
 
 import '../models/wiki_models.dart';
@@ -26,10 +25,7 @@ abstract final class SidebarWidth {
 
 /// The main shell — collapsible sidebar + content area.
 class WikiShell extends StatefulWidget {
-  /// When provided from go_router, loads this page on init.
-  final String? initialSlug;
-
-  const WikiShell({super.key, this.initialSlug});
+  const WikiShell({super.key});
 
   @override
   State<WikiShell> createState() => _WikiShellState();
@@ -39,7 +35,7 @@ class _WikiShellState extends State<WikiShell> {
   final WikiApi _api = WikiApi(
     baseUrl: const String.fromEnvironment(
       'WIKI_API_URL',
-      defaultValue: 'http://192.168.0.23:3501/wiki',
+      defaultValue: '/_api/wiki',
     ),
   );
 
@@ -53,6 +49,9 @@ class _WikiShellState extends State<WikiShell> {
   /// Whether the sidebar is collapsed (icon-only mode).
   bool _isSidebarCollapsed = false;
 
+  /// Slug to navigate to once tree + graph are loaded (from URL on refresh).
+  String? _pendingSlug;
+
   @override
   void initState() {
     super.initState();
@@ -60,12 +59,18 @@ class _WikiShellState extends State<WikiShell> {
     _isSidebarCollapsed =
         window.localStorage['wiki_sidebar_collapsed'] == 'true';
     _loadIndex();
+    // If current URL path has a slug, navigate to it once tree is loaded.
+    final path = window.location.pathname ?? '';
+    final slug = path.startsWith('/') ? path.substring(1) : path;
+    if (slug.isNotEmpty) {
+      _pendingSlug = slug;
+    }
   }
 
   double get _sidebarWidth =>
       _isSidebarCollapsed ? SidebarWidth.collapsed : SidebarWidth.expanded;
 
-  /// Load the index (tree + graph), then optionally the initial page.
+  /// Load the index (tree + graph), then optionally a pending slug.
   Future<void> _loadIndex() async {
     setState(() {
       _loading = true;
@@ -76,25 +81,24 @@ class _WikiShellState extends State<WikiShell> {
       final results = await Future.wait([
         _api.getIndex(),
         _api.getGraph(),
-        // If we have an initial slug, load that page too
-        if (widget.initialSlug != null && widget.initialSlug!.isNotEmpty)
-          _api.getPage(widget.initialSlug!),
       ]);
 
       final tree = results[0] as PageTree;
       final graph = results[1] as WikiGraph;
-      WikiPage? initialPage;
-      if (results.length > 2) {
-        initialPage = results[2] as WikiPage;
-      }
 
       if (!mounted) return;
       setState(() {
         _tree = tree;
         _graph = graph;
-        _currentPage = initialPage;
         _loading = false;
       });
+
+      // If there's a pending slug from the URL, navigate there now.
+      if (_pendingSlug != null && _pendingSlug!.isNotEmpty) {
+        final slug = _pendingSlug!;
+        _pendingSlug = null;
+        _navigateToPage(slug, updateUrl: false);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -105,9 +109,11 @@ class _WikiShellState extends State<WikiShell> {
   }
 
   /// Navigate to a page by slug — updates URL and loads content.
-  Future<void> _navigateToPage(String slug) async {
-    // Update browser URL via go_router
-    context.go('/$slug');
+  Future<void> _navigateToPage(String slug, {bool updateUrl = true}) async {
+    // Update browser URL via History API so refresh works
+    if (updateUrl) {
+      window.history.pushState(null, '', '/$slug');
+    }
 
     setState(() => _loading = true);
     try {

@@ -51,10 +51,10 @@ async fn main() -> Result<()> {
     tracing::info!("Loaded {} pages", engine.len());
 
     // ── Router ───────────────────────────────────────────────────────
-    // API at /wiki/, Flutter static files as fallback at /
-    // Note: router::build() already includes the /wiki prefix in its
+    // API at /_api/wiki/, Flutter static files as fallback at /
+    // Note: router::build() already includes the /_api/wiki prefix in its
     // routes — so merge directly rather than nesting (which would strip it).
-    let wiki_router = engine.router("/wiki");
+    let wiki_router = engine.router("/_api/wiki");
     let ui_path_clone = ui_path.clone();
     let app = Router::new()
         .merge(wiki_router)
@@ -67,7 +67,7 @@ async fn main() -> Result<()> {
     // ── Serve ────────────────────────────────────────────────────────
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     tracing::info!("Starting wiki-server on {addr}");
-    tracing::info!("  API:  http://0.0.0.0:{port}/wiki/");
+    tracing::info!("  API:  http://0.0.0.0:{port}/_api/wiki/");
     tracing::info!("  UI:   http://0.0.0.0:{port}/");
 
     let listener = tokio::net::TcpListener::bind(addr)
